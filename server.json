@@ -1,0 +1,38 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.khoap1220-hue/wakatime-mcp",
+  "title": "WakaTime Personal Analytics MCP Server",
+  "description": "Read-only WakaTime MCP server: activity, standup briefs, goals pace, and setup diagnostics.",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/khoap1220-hue/wakatime-mcp",
+  "repository": {
+    "url": "https://github.com/khoap1220-hue/wakatime-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/khoap1220-hue/wakatime-mcp/releases/download/v0.1.0/wakatime-mcp.mcpb",
+      "fileSha256": "95f6fd6695f0bf377d431b3b30adcf23a3d823521c5db85e3588202de2db5833",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "WAKATIME_API_KEY",
+          "description": "Personal WakaTime API key (optional if [settings] api_key is set in ~/.wakatime.cfg)",
+          "format": "string",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "WAKATIME_API_URL",
+          "description": "WakaTime REST API v1 base URL (defaults to https://api.wakatime.com/api/v1)",
+          "format": "string",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}
