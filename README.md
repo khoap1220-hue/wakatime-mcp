@@ -1,5 +1,8 @@
 # wakatime-mcp
 
+[![khoap1220-hue/wakatime-mcp MCP server](https://glama.ai/mcp/servers/khoap1220-hue/wakatime-mcp/badges/score.svg)](https://glama.ai/mcp/servers/khoap1220-hue/wakatime-mcp)
+[![MCPRush Grade-A](https://img.shields.io/badge/MCPRush-Grade--A%20Profile-2563eb)](https://mcprush.com/khoap1220-hue)
+
 A lightweight, read-only [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server (`stdio` transport) for personal [WakaTime](https://wakatime.com) analytics, built as a standalone proof-of-concept for [`wakatime/wakatime-cli#1184`](https://github.com/wakatime/wakatime-cli/issues/1184).
 
 ## Tools & Question Mapping
@@ -96,3 +99,10 @@ This repository intentionally focuses on the **personal read-only core**. Planne
 ## License
 
 [MIT](LICENSE)
+
+---
+
+## Custom Enterprise MCP & Webhook Engineering
+Need a production-hardened MCP server (OAuth 2.1, tenant scoping, annotation mutation guards, Official Registry `server.json` + Glama Grade-A) or replay-safe Stripe/HubSpot/n8n webhook integration?
+- **48h Fixed Starter Slice:** $145 via 0%-fee [Contra Escrow](https://contra.com/khoa_phan_abmwtndn) (100% async — written spec, tested GitHub PR & 2-min walkthrough)
+- **Portfolio & Services:** [khoaphan.dev/services](https://khoaphan.dev/services/?ref=mcp-readme)
