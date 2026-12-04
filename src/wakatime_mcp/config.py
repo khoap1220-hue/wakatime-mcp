@@ -66,7 +66,7 @@ def _strip_wrapping_quotes(value: str) -> str:
 def _clean_env_placeholder(value: str | None) -> str:
     """Strip quotes and treat unexpanded ``${user_config.*}`` templates as empty."""
     cleaned = _strip_wrapping_quotes(value or "")
-    if cleaned.startswith("${") and cleaned.endswith("}"):
+    if not cleaned or cleaned.startswith("${user_config.") or (cleaned.startswith("${") and cleaned.endswith("}")):
         return ""
     return cleaned
 
@@ -178,7 +178,7 @@ def load_wakatime_config(
 
     source = "env" if env_key else "wakatime_cfg"
     raw_url = _clean_env_placeholder(env_map.get("WAKATIME_API_URL")) or cfg_settings.get("api_url") or DEFAULT_API_URL
-    allow_http = (env_map.get("WAKATIME_ALLOW_INSECURE_HTTP") or "").strip().lower() in {"1", "true", "yes"}
+    allow_http = _clean_env_placeholder(env_map.get("WAKATIME_ALLOW_INSECURE_HTTP")).lower() in {"1", "true", "yes"}
     api_url = normalize_api_url(raw_url, allow_insecure_http=allow_http)
 
     cfg_http_timeout: int | None = None
@@ -192,7 +192,7 @@ def load_wakatime_config(
             cfg_http_timeout = None
 
     timeout_seconds = DEFAULT_HTTP_TIMEOUT_SECONDS
-    raw_env_timeout = (env_map.get("WAKATIME_HTTP_TIMEOUT") or "").strip()
+    raw_env_timeout = _clean_env_placeholder(env_map.get("WAKATIME_HTTP_TIMEOUT"))
     if raw_env_timeout:
         try:
             timeout_seconds = max(1.0, float(raw_env_timeout))

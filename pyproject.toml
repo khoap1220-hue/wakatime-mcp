@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wakatime-mcp"
-version = "0.1.1"
+version = "0.1.2"
 description = "Read-only Model Context Protocol (MCP) server for personal WakaTime coding activity, standup briefs, goals pace, and setup diagnostics."
 readme = "README.md"
 license = { text = "MIT" }

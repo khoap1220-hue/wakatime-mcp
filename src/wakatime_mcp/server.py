@@ -151,12 +151,111 @@ def wakatime_diagnostics(date_str: str = "today") -> dict[str, Any]:
     return _run_tool(_op)
 
 
+def generate_async_standup_report_prompt(
+    target_date: str = "yesterday",
+    project: str = "",
+) -> str:
+    """Build a written Yesterday / Today / Focus async standup prompt from WakaTime telemetry."""
+    clean_date = (target_date or "yesterday").strip() or "yesterday"
+    clean_proj = (project or "").strip()
+    proj_clause = f" filtering on project `{clean_proj}`" if clean_proj else ""
+    return (
+        f"Prepare a concise written async standup update for target date `{clean_date}`{proj_clause}:\n"
+        f'1. Call `wakatime_standup_brief` with `target_date="{clean_date}"` '
+        "(automatic weekend fallback enabled).\n"
+        "2. Call `wakatime_goals_progress` to check today's remaining coding pace.\n"
+        "3. Output three crisp Markdown sections (`Yesterday / Last Active Session`, `Today So Far`, "
+        "`Remaining Focus Pace`) citing exact durations, repositories, and branches."
+    )
+
+
+def audit_weekly_deep_work_pace_prompt(range_str: str = "last_7_days") -> str:
+    """Audit weekly deep-work coding volume, goal trajectory, and heartbeat telemetry health."""
+    clean_range = (range_str or "last_7_days").strip() or "last_7_days"
+    return (
+        f"Audit my deep-work coding pace and telemetry hygiene over `{clean_range}`:\n"
+        f"1. Call `wakatime_recent_activity` with `range_str=\"{clean_range}\"`.\n"
+        "2. Call `wakatime_goals_progress` to inspect daily and weekly target deltas.\n"
+        "3. Call `wakatime_diagnostics` with `date_str=\"today\"` to verify heartbeat freshness, "
+        "timezone configuration, and untracked `Unknown Project` slices.\n"
+        "4. Summarize active hours, top projects/languages, goal deficit/surplus, and setup fixes."
+    )
+
+
+WAKATIME_MCP_PROMPTS: tuple[dict[str, Any], ...] = (
+    {
+        "name": "generate-async-standup-report",
+        "description": (
+            "Generate a concise written Yesterday / Today / Focus async standup report from "
+            "WakaTime durations and goal pace with automatic weekend fallback."
+        ),
+        "arguments": [
+            {
+                "name": "target_date",
+                "description": '"yesterday" (default) or an explicit ISO date "YYYY-MM-DD".',
+                "required": False,
+            },
+            {
+                "name": "project",
+                "description": "Optional project name to highlight in the standup summary.",
+                "required": False,
+            },
+        ],
+    },
+    {
+        "name": "audit-weekly-deep-work-pace",
+        "description": (
+            "Audit weekly coding volume, project/language allocation, goal pace, and "
+            "WakaTime heartbeat diagnostics."
+        ),
+        "arguments": [
+            {
+                "name": "range_str",
+                "description": "WakaTime range preset (default: 'last_7_days') or YYYY-MM-DD..YYYY-MM-DD.",
+                "required": False,
+            }
+        ],
+    },
+)
+
+
+def dispatch_wakatime_prompt(name: str, args: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Render an MCP GetPromptResult payload or raise KeyError on unknown prompt."""
+    pargs = args if isinstance(args, Mapping) else {}
+    if name == "generate-async-standup-report":
+        text = generate_async_standup_report_prompt(
+            target_date=str(pargs.get("target_date", "yesterday") or "yesterday"),
+            project=str(pargs.get("project", "") or ""),
+        )
+        return {
+            "description": WAKATIME_MCP_PROMPTS[0]["description"],
+            "messages": [{"role": "user", "content": {"type": "text", "text": text}}],
+        }
+    if name == "audit-weekly-deep-work-pace":
+        text = audit_weekly_deep_work_pace_prompt(
+            range_str=str(pargs.get("range_str", "last_7_days") or "last_7_days"),
+        )
+        return {
+            "description": WAKATIME_MCP_PROMPTS[1]["description"],
+            "messages": [{"role": "user", "content": {"type": "text", "text": text}}],
+        }
+    raise KeyError(name)
+
+
 if FastMCP is not None:
     mcp = FastMCP("wakatime")
     mcp.tool()(wakatime_recent_activity)
     mcp.tool()(wakatime_standup_brief)
     mcp.tool()(wakatime_goals_progress)
     mcp.tool()(wakatime_diagnostics)
+    mcp.prompt(
+        name="generate-async-standup-report",
+        description=WAKATIME_MCP_PROMPTS[0]["description"],
+    )(generate_async_standup_report_prompt)
+    mcp.prompt(
+        name="audit-weekly-deep-work-pace",
+        description=WAKATIME_MCP_PROMPTS[1]["description"],
+    )(audit_weekly_deep_work_pace_prompt)
 else:  # pragma: no cover
     mcp = None
 
@@ -302,6 +401,20 @@ class WakaTimeStdioServer:
             },
         )
 
+    def _handle_prompts_get(self, req_id: Any, params_map: Mapping[str, Any]) -> dict[str, Any]:
+        prompt_name = params_map.get("name")
+        raw_args = params_map.get("arguments")
+        if raw_args is None:
+            raw_args = {}
+        if not isinstance(prompt_name, str) or not isinstance(raw_args, Mapping):
+            return _jsonrpc_error(req_id, JSONRPC_INVALID_PARAMS, "Invalid prompt parameters.")
+        try:
+            return _jsonrpc_result(req_id, dispatch_wakatime_prompt(prompt_name, raw_args))
+        except KeyError:
+            return _jsonrpc_error(req_id, JSONRPC_INVALID_PARAMS, f"Unknown prompt: {prompt_name!r}")
+        except ValueError as exc:
+            return _jsonrpc_error(req_id, JSONRPC_INVALID_PARAMS, str(exc))
+
     def handle_message(self, payload: Any) -> dict[str, Any] | None:
         if not isinstance(payload, Mapping):
             return _jsonrpc_error(None, JSONRPC_INVALID_REQUEST, "JSON-RPC payload must be an object.")
@@ -347,7 +460,9 @@ class WakaTimeStdioServer:
         if method == "resources/templates/list":
             return _jsonrpc_result(req_id, {"resourceTemplates": []})
         if method == "prompts/list":
-            return _jsonrpc_result(req_id, {"prompts": []})
+            return _jsonrpc_result(req_id, {"prompts": list(WAKATIME_MCP_PROMPTS)})
+        if method == "prompts/get":
+            return self._handle_prompts_get(req_id, params_map)
         if method == "tools/call":
             return self._handle_tools_call(req_id, params_map)
         return _jsonrpc_error(req_id, JSONRPC_METHOD_NOT_FOUND, f"Method not found: {method}")

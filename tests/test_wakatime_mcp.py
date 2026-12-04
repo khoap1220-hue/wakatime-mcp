@@ -663,8 +663,166 @@ def test_launcher_python_S_zero_env_and_lazy_validation(tmp_path: Path) -> None:
     assert proc.returncode == 0, proc.stderr
     frames = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
     assert len(frames) == 3
-    assert frames[0]["result"]["serverInfo"]["version"] == "0.1.1"
+    assert frames[0]["result"]["serverInfo"]["version"] == "0.1.2"
     assert len(frames[1]["result"]["tools"]) == 4
     assert frames[2]["result"]["isError"] is True
     assert frames[2]["result"]["structuredContent"]["error"]["code"] == "config_error"
+
+
+def test_prompts_list_and_get_stdio_and_fastmcp() -> None:
+    from wakatime_mcp.server import WakaTimeStdioServer
+
+    prompts = asyncio.run(mcp.list_prompts())
+    assert {p.name for p in prompts} == {
+        "generate-async-standup-report",
+        "audit-weekly-deep-work-pace",
+    }
+    got = asyncio.run(
+        mcp.get_prompt("generate-async-standup-report", {"target_date": "yesterday", "project": "wakatime-mcp"})
+    )
+    assert "wakatime_standup_brief" in got.messages[0].content.text
+
+    srv = WakaTimeStdioServer()
+    plist = srv.handle_message({"jsonrpc": "2.0", "id": 20, "method": "prompts/list", "params": {}})
+    assert plist is not None
+    assert [p["name"] for p in plist["result"]["prompts"]] == [
+        "generate-async-standup-report",
+        "audit-weekly-deep-work-pace",
+    ]
+    pget = srv.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 21,
+            "method": "prompts/get",
+            "params": {"name": "audit-weekly-deep-work-pace", "arguments": {"range_str": "last_14_days"}},
+        }
+    )
+    assert pget is not None
+    assert "last_14_days" in pget["result"]["messages"][0]["content"]["text"]
+    perr = srv.handle_message(
+        {"jsonrpc": "2.0", "id": 22, "method": "prompts/get", "params": {"name": "nonexistent", "arguments": {}}}
+    )
+    assert perr is not None and perr["error"]["code"] == -32602
+
+
+def test_unpacked_mcpb_v03_bundle_external_cwd_wiped_env_under_150ms() -> None:
+    import os
+    import shutil
+    import struct
+    import subprocess
+    import sys
+    import tempfile
+    import time
+    import zipfile
+
+    root = Path(__file__).resolve().parents[1]
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["manifest_version"] == "0.3"
+    assert manifest["icon"] == "icon.png"
+    assert manifest["user_config"]["wakatime_api_key"]["required"] is False
+
+    icon_bytes = (root / "icon.png").read_bytes()
+    assert icon_bytes[:8] == b"\x89PNG\r\n\x1a\n" and len(icon_bytes) > 2048
+    assert struct.unpack(">IIBB", icon_bytes[16:26]) == (256, 256, 8, 6)
+
+    ext_base = Path(tempfile.mkdtemp(prefix="wakatime_mcpb_ext_"))
+    try:
+        bundle_zip = ext_base / "wakatime-mcp.mcpb"
+        with zipfile.ZipFile(bundle_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for rel in (
+                "manifest.json",
+                "icon.png",
+                "wakatime_mcp_launcher.py",
+                "pyproject.toml",
+                "README.md",
+                "LICENSE",
+                "src/wakatime_mcp/__init__.py",
+                "src/wakatime_mcp/__main__.py",
+                "src/wakatime_mcp/analytics.py",
+                "src/wakatime_mcp/client.py",
+                "src/wakatime_mcp/config.py",
+                "src/wakatime_mcp/py.typed",
+                "src/wakatime_mcp/server.py",
+            ):
+                zf.write(root / rel, arcname=rel)
+        unpack_dir = ext_base / "unpacked"
+        with zipfile.ZipFile(bundle_zip, "r") as zf:
+            zf.extractall(unpack_dir)
+
+        wiped_env = {
+            "SystemRoot": os.environ.get("SystemRoot", r"C:\Windows"),
+            "PATH": os.path.dirname(sys.executable),
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "WAKATIME_API_KEY": "${user_config.wakatime_api_key}",
+            "WAKATIME_CONFIG": str(ext_base / "missing.cfg"),
+        }
+        for lib_key in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
+            if lib_key in os.environ:
+                wiped_env[lib_key] = os.environ[lib_key]
+        req_lines = (
+            "\n".join(
+                [
+                    json.dumps(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": 1,
+                            "method": "initialize",
+                            "params": {
+                                "protocolVersion": "2025-03-26",
+                                "capabilities": {},
+                                "clientInfo": {"name": "claude-desktop", "version": "1.0"},
+                            },
+                        }
+                    ),
+                    json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}),
+                    json.dumps({"jsonrpc": "2.0", "id": 3, "method": "prompts/list", "params": {}}),
+                    json.dumps(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": 4,
+                            "method": "prompts/get",
+                            "params": {
+                                "name": "generate-async-standup-report",
+                                "arguments": {"target_date": "yesterday"},
+                            },
+                        }
+                    ),
+                ]
+            )
+            + "\n"
+        )
+        proc_manifest = subprocess.run(
+            [sys.executable, "-B", str(unpack_dir / "wakatime_mcp_launcher.py")],
+            input=req_lines,
+            text=True,
+            capture_output=True,
+            cwd=tempfile.gettempdir(),
+            env=wiped_env,
+            timeout=10,
+        )
+        assert proc_manifest.returncode == 0, proc_manifest.stderr
+        best_ms = 9999.0
+        proc = proc_manifest
+        for _ in range(3):
+            t0 = time.perf_counter()
+            proc = subprocess.run(
+                [sys.executable, "-S", "-B", str(unpack_dir / "wakatime_mcp_launcher.py")],
+                input=req_lines,
+                text=True,
+                capture_output=True,
+                cwd=tempfile.gettempdir(),
+                env=wiped_env,
+                timeout=10,
+            )
+            best_ms = min(best_ms, (time.perf_counter() - t0) * 1000.0)
+        assert proc.returncode == 0, proc.stderr
+        assert best_ms < 150.0, f"Boot exceeded 150ms: {best_ms:.2f}ms"
+        frames = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+        assert len(frames) == 4
+        assert frames[0]["result"]["serverInfo"]["version"] == "0.1.2"
+        assert len(frames[1]["result"]["tools"]) == 4
+        assert len(frames[2]["result"]["prompts"]) == 2
+        assert "wakatime_standup_brief" in frames[3]["result"]["messages"][0]["content"]["text"]
+    finally:
+        shutil.rmtree(ext_base, ignore_errors=True)
 

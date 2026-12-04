@@ -3,8 +3,17 @@
   "name": "io.github.khoap1220-hue/wakatime-mcp",
   "title": "WakaTime Personal Analytics MCP Server",
   "description": "Read-only WakaTime MCP server: activity, standup briefs, goals pace, and setup diagnostics.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "websiteUrl": "https://github.com/khoap1220-hue/wakatime-mcp",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/khoap1220-hue/wakatime-mcp/main/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "256x256"
+      ]
+    }
+  ],
   "repository": {
     "url": "https://github.com/khoap1220-hue/wakatime-mcp",
     "source": "github"
@@ -12,8 +21,8 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/khoap1220-hue/wakatime-mcp/releases/download/v0.1.1/wakatime-mcp.mcpb",
-      "fileSha256": "ffa9ce2769598bd07a30c36a4253b4a0b467d6da8d47c2237b826ca68d92c743",
+      "identifier": "https://github.com/khoap1220-hue/wakatime-mcp/releases/download/v0.1.2/wakatime-mcp.mcpb",
+      "fileSha256": "2d10047943ef628d6f210e155332deb62f37e910ec45e1ca6e40fe4ce3516cc1",
       "transport": {
         "type": "stdio"
       },

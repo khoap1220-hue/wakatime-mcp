@@ -11,7 +11,7 @@ from typing import Any, BinaryIO
 os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
 sys.dont_write_bytecode = True
 
-SERVER_VERSION = "0.1.1"
+SERVER_VERSION = "0.1.2"
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 DEFAULT_PROTOCOL_VERSION = "2024-11-05"
 _MAX_MESSAGE_BYTES = 4 * 1024 * 1024
@@ -104,6 +104,77 @@ TOOLS: list[dict[str, Any]] = [
     },
 ]
 
+PROMPTS: list[dict[str, Any]] = [
+    {
+        "name": "generate-async-standup-report",
+        "description": (
+            "Generate a concise written Yesterday / Today / Focus async standup report from "
+            "WakaTime durations and goal pace with automatic weekend fallback."
+        ),
+        "arguments": [
+            {
+                "name": "target_date",
+                "description": '"yesterday" (default) or an explicit ISO date "YYYY-MM-DD".',
+                "required": False,
+            },
+            {
+                "name": "project",
+                "description": "Optional project name to highlight in the standup summary.",
+                "required": False,
+            },
+        ],
+    },
+    {
+        "name": "audit-weekly-deep-work-pace",
+        "description": (
+            "Audit weekly coding volume, project/language allocation, goal pace, and "
+            "WakaTime heartbeat diagnostics."
+        ),
+        "arguments": [
+            {
+                "name": "range_str",
+                "description": "WakaTime range preset (default: 'last_7_days') or YYYY-MM-DD..YYYY-MM-DD.",
+                "required": False,
+            }
+        ],
+    },
+]
+
+
+def _dispatch_prompt(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    if name == "generate-async-standup-report":
+        clean_date = str(args.get("target_date", "yesterday") or "yesterday").strip() or "yesterday"
+        clean_proj = str(args.get("project", "") or "").strip()
+        proj_clause = f" filtering on project `{clean_proj}`" if clean_proj else ""
+        text = (
+            f"Prepare a concise written async standup update for target date `{clean_date}`{proj_clause}:\n"
+            f'1. Call `wakatime_standup_brief` with `target_date="{clean_date}"` '
+            "(automatic weekend fallback enabled).\n"
+            "2. Call `wakatime_goals_progress` to check today's remaining coding pace.\n"
+            "3. Output three crisp Markdown sections (`Yesterday / Last Active Session`, `Today So Far`, "
+            "`Remaining Focus Pace`) citing exact durations, repositories, and branches."
+        )
+        return {
+            "description": PROMPTS[0]["description"],
+            "messages": [{"role": "user", "content": {"type": "text", "text": text}}],
+        }
+    if name == "audit-weekly-deep-work-pace":
+        clean_range = str(args.get("range_str", "last_7_days") or "last_7_days").strip() or "last_7_days"
+        text = (
+            f"Audit my deep-work coding pace and telemetry hygiene over `{clean_range}`:\n"
+            f'1. Call `wakatime_recent_activity` with `range_str="{clean_range}"`.\n'
+            "2. Call `wakatime_goals_progress` to inspect daily and weekly target deltas.\n"
+            '3. Call `wakatime_diagnostics` with `date_str="today"` to verify heartbeat freshness, '
+            "timezone configuration, and untracked `Unknown Project` slices.\n"
+            "4. Summarize active hours, top projects/languages, goal deficit/surplus, and setup fixes."
+        )
+        return {
+            "description": PROMPTS[1]["description"],
+            "messages": [{"role": "user", "content": {"type": "text", "text": text}}],
+        }
+    raise KeyError(name)
+
+
 _lazy_delegate: Any = None
 
 
@@ -148,6 +219,21 @@ def _write_frame(stream: BinaryIO, payload: dict[str, Any], use_cl: bool) -> Non
     stream.flush()
 
 
+def _route_prompts_get(req_id: Any, params: Any) -> dict[str, Any]:
+    p_name = params.get("name") if isinstance(params, dict) else None
+    p_args = params.get("arguments") if isinstance(params, dict) else None
+    if p_args is None:
+        p_args = {}
+    if not isinstance(p_name, str) or not isinstance(p_args, dict):
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": "Invalid prompt parameters."}}
+    try:
+        return {"jsonrpc": "2.0", "id": req_id, "result": _dispatch_prompt(p_name, p_args)}
+    except KeyError:
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": f"Unknown prompt: {p_name!r}"}}
+    except ValueError as exc:
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": str(exc)}}
+
+
 def _route_message(msg: dict[str, Any]) -> dict[str, Any] | None:
     req_id = msg.get("id")
     method = msg.get("method")
@@ -173,13 +259,13 @@ def _route_message(msg: dict[str, Any]) -> dict[str, Any] | None:
         return {"jsonrpc": "2.0", "id": req_id, "result": {}}
     if method == "tools/list":
         return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
-    if method in ("resources/list", "resources/templates/list", "prompts/list"):
-        list_keys = {
-            "resources/list": "resources",
-            "resources/templates/list": "resourceTemplates",
-            "prompts/list": "prompts",
-        }
-        return {"jsonrpc": "2.0", "id": req_id, "result": {list_keys[method]: []}}
+    if method in ("resources/list", "resources/templates/list"):
+        key = "resources" if method == "resources/list" else "resourceTemplates"
+        return {"jsonrpc": "2.0", "id": req_id, "result": {key: []}}
+    if method == "prompts/list":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"prompts": PROMPTS}}
+    if method == "prompts/get":
+        return _route_prompts_get(req_id, params)
     if method == "tools/call":
         return _get_delegate().handle_message(msg)
     return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}

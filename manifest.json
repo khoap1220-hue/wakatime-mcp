@@ -1,9 +1,9 @@
 {
-  "manifest_version": "0.2",
+  "manifest_version": "0.3",
   "name": "wakatime-mcp",
   "display_name": "WakaTime Personal Analytics MCP Server",
-  "version": "0.1.1",
-  "description": "Read-only MCP server for personal WakaTime coding activity, standup briefs, goals pace, and diagnostics",
+  "version": "0.1.2",
+  "description": "Read-only MCP server for personal WakaTime coding activity, async standup briefs, goals pace, and setup diagnostics.",
   "author": {
     "name": "Khoa Phan",
     "email": "khoa@khoaphan.dev",
@@ -13,12 +13,24 @@
     "type": "git",
     "url": "https://github.com/khoap1220-hue/wakatime-mcp.git"
   },
+  "homepage": "https://khoaphan.dev",
+  "support": "https://github.com/khoap1220-hue/wakatime-mcp/issues",
+  "icon": "icon.png",
   "license": "MIT",
+  "keywords": [
+    "wakatime",
+    "telemetry",
+    "time-tracking",
+    "standup",
+    "productivity",
+    "mcp",
+    "mcpb"
+  ],
   "user_config": {
     "wakatime_api_key": {
       "type": "string",
       "title": "WakaTime API Key",
-      "description": "Personal WakaTime API key (optional if [settings] api_key is configured in ~/.wakatime.cfg)",
+      "description": "Personal WakaTime API key (optional if [settings] api_key is configured in ~/.wakatime.cfg).",
       "sensitive": true,
       "required": false
     }
@@ -29,11 +41,60 @@
     "mcp_config": {
       "command": "python",
       "args": [
+        "-B",
         "${__dirname}/wakatime_mcp_launcher.py"
       ],
       "env": {
+        "PYTHONDONTWRITEBYTECODE": "1",
         "WAKATIME_API_KEY": "${user_config.wakatime_api_key}"
       }
+    }
+  },
+  "tools": [
+    {
+      "name": "wakatime_recent_activity",
+      "description": "Aggregate WakaTime coding summaries across projects, languages, editors, branches, and categories."
+    },
+    {
+      "name": "wakatime_standup_brief",
+      "description": "Build Yesterday / Today / Focus standup bullets with automatic weekend and off-day fallback."
+    },
+    {
+      "name": "wakatime_goals_progress",
+      "description": "Evaluate daily and weekly WakaTime coding goals against live today status-bar pace."
+    },
+    {
+      "name": "wakatime_diagnostics",
+      "description": "Audit WakaTime heartbeats, profile timezone, multi-machine names, plugins, and unknown project slices."
+    }
+  ],
+  "prompts": [
+    {
+      "name": "generate-async-standup-report",
+      "description": "Generate a concise written Yesterday / Today / Focus async standup report from WakaTime durations and goal pace with automatic weekend fallback.",
+      "arguments": [
+        "target_date",
+        "project"
+      ],
+      "text": "Prepare a concise written async standup update for `${arguments.target_date}` (project filter: `${arguments.project}`) using `wakatime_standup_brief` and `wakatime_goals_progress`."
+    },
+    {
+      "name": "audit-weekly-deep-work-pace",
+      "description": "Audit weekly coding volume, project/language allocation, goal pace, and WakaTime heartbeat diagnostics.",
+      "arguments": [
+        "range_str"
+      ],
+      "text": "Audit deep-work coding volume and telemetry hygiene over `${arguments.range_str}` using `wakatime_recent_activity`, `wakatime_goals_progress`, and `wakatime_diagnostics`."
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "python": ">=3.10"
     }
   }
 }
