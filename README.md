@@ -39,18 +39,18 @@ Both modern `waka_...` keys and legacy UUID keys are encoded per WakaTime's HTTP
 ### Install
 
 ```bash
-pip install git+https://github.com/khoap1220-hue/wakatime-mcp.git
+pip install https://github.com/khoap1220-hue/wakatime-mcp/releases/latest/download/wakatime_mcp-0.1.2-py3-none-any.whl
 ```
 
 Or run directly with [`uv`](https://docs.astral.sh/uv/):
 
 ```bash
-uvx --from git+https://github.com/khoap1220-hue/wakatime-mcp.git wakatime-mcp
+uvx --from https://github.com/khoap1220-hue/wakatime-mcp/releases/latest/download/wakatime_mcp-0.1.2-py3-none-any.whl wakatime-mcp
 ```
 
 ### 1-Click Client Configuration (Claude Desktop / Cursor / VS Code / Continue)
 
-- **1-Click Claude Desktop Bundle (`.mcpb`):** Download [`wakatime-mcp.mcpb`](https://github.com/khoap1220-hue/wakatime-mcp/releases/download/v0.1.0/wakatime-mcp.mcpb) and open it in Claude Desktop.
+- **1-Click Claude Desktop Bundle (`.mcpb`):** Download [`wakatime-mcp.mcpb`](https://github.com/khoap1220-hue/wakatime-mcp/releases/latest/download/wakatime-mcp.mcpb) and open it in Claude Desktop.
 - **Zero-Clone `uvx` Config:**
 
 If `~/.wakatime.cfg` is already configured on your machine by your IDE's WakaTime plugin, no extra `env` block is required:
@@ -62,7 +62,7 @@ If `~/.wakatime.cfg` is already configured on your machine by your IDE's WakaTim
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/khoap1220-hue/wakatime-mcp.git",
+        "https://github.com/khoap1220-hue/wakatime-mcp/releases/latest/download/wakatime_mcp-0.1.2-py3-none-any.whl",
         "wakatime-mcp"
       ]
     }
