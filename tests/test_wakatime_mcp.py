@@ -589,3 +589,82 @@ def test_live_loopback_http_server_basic_auth_wire_verification() -> None:
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_unexpanded_user_config_placeholder_falls_back_or_errors_lazily(tmp_path: Path) -> None:
+    cfg_file = tmp_path / ".wakatime.cfg"
+    cfg_file.write_text("[settings]\napi_key = waka_cfg_fallback_key_8888\n", encoding="utf-8")
+    cfg = load_wakatime_config(
+        env={"WAKATIME_API_KEY": "${user_config.wakatime_api_key}"},
+        config_path=cfg_file,
+    )
+    assert cfg.source == "wakatime_cfg"
+    assert cfg.api_key == "waka_cfg_fallback_key_8888"
+
+    with pytest.raises(WakaTimeConfigError, match="Missing WakaTime API key"):
+        load_wakatime_config(
+            env={"WAKATIME_API_KEY": "${user_config.wakatime_api_key}"},
+            config_path=tmp_path / "missing.cfg",
+        )
+
+
+def test_launcher_python_S_zero_env_and_lazy_validation(tmp_path: Path) -> None:
+    import os
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    launcher = root / "wakatime_mcp_launcher.py"
+    payload = (
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "method": "initialize",
+                        "params": {
+                            "protocolVersion": "2024-11-05",
+                            "capabilities": {},
+                            "clientInfo": {"name": "probe", "version": "1.0"},
+                        },
+                    }
+                ),
+                json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+                json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}),
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 3,
+                        "method": "tools/call",
+                        "params": {"name": "wakatime_goals_progress", "arguments": {}},
+                    }
+                ),
+            ]
+        )
+        + "\n"
+    )
+    clean_env = {
+        "SystemRoot": os.environ.get("SystemRoot", r"C:\Windows"),
+        "PATH": os.path.dirname(sys.executable),
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "WAKATIME_API_KEY": "${user_config.wakatime_api_key}",
+        "WAKATIME_CONFIG": str(tmp_path / "nonexistent.cfg"),
+    }
+    proc = subprocess.run(
+        [sys.executable, "-S", "-B", str(launcher)],
+        input=payload,
+        text=True,
+        capture_output=True,
+        cwd=str(tmp_path),
+        env=clean_env,
+        timeout=10,
+    )
+    assert proc.returncode == 0, proc.stderr
+    frames = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+    assert len(frames) == 3
+    assert frames[0]["result"]["serverInfo"]["version"] == "0.1.1"
+    assert len(frames[1]["result"]["tools"]) == 4
+    assert frames[2]["result"]["isError"] is True
+    assert frames[2]["result"]["structuredContent"]["error"]["code"] == "config_error"
+

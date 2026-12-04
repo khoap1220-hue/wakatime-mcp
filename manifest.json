@@ -1,0 +1,39 @@
+{
+  "manifest_version": "0.2",
+  "name": "wakatime-mcp",
+  "display_name": "WakaTime Personal Analytics MCP Server",
+  "version": "0.1.1",
+  "description": "Read-only MCP server for personal WakaTime coding activity, standup briefs, goals pace, and diagnostics",
+  "author": {
+    "name": "Khoa Phan",
+    "email": "khoa@khoaphan.dev",
+    "url": "https://khoaphan.dev"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/khoap1220-hue/wakatime-mcp.git"
+  },
+  "license": "MIT",
+  "user_config": {
+    "wakatime_api_key": {
+      "type": "string",
+      "title": "WakaTime API Key",
+      "description": "Personal WakaTime API key (optional if [settings] api_key is configured in ~/.wakatime.cfg)",
+      "sensitive": true,
+      "required": false
+    }
+  },
+  "server": {
+    "type": "python",
+    "entry_point": "wakatime_mcp_launcher.py",
+    "mcp_config": {
+      "command": "python",
+      "args": [
+        "${__dirname}/wakatime_mcp_launcher.py"
+      ],
+      "env": {
+        "WAKATIME_API_KEY": "${user_config.wakatime_api_key}"
+      }
+    }
+  }
+}

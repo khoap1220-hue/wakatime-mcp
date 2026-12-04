@@ -63,6 +63,14 @@ def _strip_wrapping_quotes(value: str) -> str:
     return cleaned
 
 
+def _clean_env_placeholder(value: str | None) -> str:
+    """Strip quotes and treat unexpanded ``${user_config.*}`` templates as empty."""
+    cleaned = _strip_wrapping_quotes(value or "")
+    if cleaned.startswith("${") and cleaned.endswith("}"):
+        return ""
+    return cleaned
+
+
 def normalize_api_url(raw_url: str | None, *, allow_insecure_http: bool = False) -> str:
     """Normalize WakaTime API v1 base URL and enforce TLS on non-loopback hosts."""
     candidate = _strip_wrapping_quotes(raw_url or "") or DEFAULT_API_URL
@@ -122,11 +130,11 @@ def resolve_config_path(
 ) -> Path:
     """Locate `.wakatime.cfg` honoring `WAKATIME_CONFIG` and `WAKATIME_HOME`."""
     env_map = env if env is not None else os.environ
-    explicit_cfg = (env_map.get("WAKATIME_CONFIG") or "").strip()
+    explicit_cfg = _clean_env_placeholder(env_map.get("WAKATIME_CONFIG"))
     if explicit_cfg:
         return Path(explicit_cfg).expanduser()
 
-    waka_home = (env_map.get("WAKATIME_HOME") or "").strip()
+    waka_home = _clean_env_placeholder(env_map.get("WAKATIME_HOME"))
     if waka_home:
         return Path(waka_home).expanduser() / ".wakatime.cfg"
 
@@ -160,7 +168,7 @@ def load_wakatime_config(
     resolved_path = config_path if config_path is not None else resolve_config_path(env_map, home_dir)
     cfg_settings = _parse_cfg_settings(resolved_path)
 
-    env_key = _strip_wrapping_quotes(env_map.get("WAKATIME_API_KEY") or "")
+    env_key = _clean_env_placeholder(env_map.get("WAKATIME_API_KEY"))
     cfg_key = cfg_settings.get("api_key") or cfg_settings.get("apikey") or ""
     api_key = env_key or cfg_key
     if not api_key:
@@ -169,7 +177,7 @@ def load_wakatime_config(
         )
 
     source = "env" if env_key else "wakatime_cfg"
-    raw_url = (env_map.get("WAKATIME_API_URL") or "").strip() or cfg_settings.get("api_url") or DEFAULT_API_URL
+    raw_url = _clean_env_placeholder(env_map.get("WAKATIME_API_URL")) or cfg_settings.get("api_url") or DEFAULT_API_URL
     allow_http = (env_map.get("WAKATIME_ALLOW_INSECURE_HTTP") or "").strip().lower() in {"1", "true", "yes"}
     api_url = normalize_api_url(raw_url, allow_insecure_http=allow_http)
 

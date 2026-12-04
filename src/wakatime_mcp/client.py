@@ -14,8 +14,9 @@ from typing import Any
 
 from .config import WakaTimeConfig, WakaTimeConfigError, load_wakatime_config, redact_secrets
 
-USER_AGENT = "wakatime-mcp/0.1.0 (+https://github.com/khoap1220-hue/wakatime-mcp)"
+USER_AGENT = "wakatime-mcp/0.1.1 (+https://github.com/khoap1220-hue/wakatime-mcp)"
 MAX_RETRY_AFTER_SECONDS = 60
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 TransportCallable = Callable[[urllib.request.Request, float], tuple[int, Mapping[str, str], bytes]]
 _NETWORK_ERRORS = (
@@ -67,8 +68,14 @@ class WakaTimeError(Exception):
 
 
 def _default_transport(req: urllib.request.Request, timeout: float) -> tuple[int, Mapping[str, str], bytes]:
+    host = (urllib.parse.urlparse(req.full_url).hostname or "").lower()
+    opener = (
+        urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        if host in _LOOPBACK_HOSTS
+        else urllib.request.build_opener()
+    )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             status = int(getattr(resp, "status", 200))
             headers = {k.lower(): v for k, v in resp.headers.items()}
             return status, headers, resp.read()
