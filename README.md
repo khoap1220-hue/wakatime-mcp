@@ -3,8 +3,10 @@
 [![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.khoap1220--hue%2Fwakatime--mcp-0f766e?logo=anthropic&logoColor=white)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.khoap1220-hue%2Fwakatime-mcp/versions/latest)
 [![khoap1220-hue/wakatime-mcp MCP server](https://glama.ai/mcp/servers/khoap1220-hue/wakatime-mcp/badges/score.svg)](https://glama.ai/mcp/servers/@khoap1220-hue/wakatime-mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Secured with mcp-tool-guard](https://img.shields.io/badge/Secured_with-mcp--tool--guard-16a34a?logo=shield&logoColor=white)](https://github.com/khoap1220-hue/mcp-tool-guard)
+[![MCP Guard: Verified](https://img.shields.io/badge/MCP_Guard-Verified-00c853?logo=shield&logoColor=white)](https://github.com/khoap1220-hue/mcp-tool-guard)
 [![MCPRush Grade-A](https://img.shields.io/badge/MCPRush-Grade--A%20Profile-2563eb)](https://mcprush.com/khoap1220-hue)
+
+> 🛡️ **Security Audited by [mcp-tool-guard](https://github.com/khoap1220-hue/mcp-tool-guard)** — scan your own Claude Code / Cursor / MCP configs offline in 1 second.
 
 A lightweight, read-only [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server (`stdio` transport) for personal [WakaTime](https://wakatime.com) analytics, published on the Official Anthropic MCP Registry (`io.github.khoap1220-hue/wakatime-mcp`) and built for [`wakatime/wakatime-cli#1184`](https://github.com/wakatime/wakatime-cli/issues/1184).
 
